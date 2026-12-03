@@ -1,4 +1,4 @@
-// API contract with the Django backend. Shapes beyond Health are drafts until milestone 3.
+// API contract with the Django backend (backend/routing/services/planner.py builds these).
 
 export interface Health {
   status: string
@@ -6,11 +6,22 @@ export interface Health {
 
 export type RiskLevel = 'LOW' | 'MODERATE' | 'HIGH' | 'SEVERE' | 'NO_TRAVEL'
 export type CheckpointInterval = 10 | 25 | 50
+export type LngLat = [number, number]
+
+export interface Place {
+  label: string
+  lng: number
+  lat: number
+}
+
+export interface GeocodeResponse {
+  results: Place[]
+}
 
 export interface PlanRequest {
-  origin: string
-  destination: string
-  departure_at: string // ISO 8601
+  origin: Place
+  destination: Place
+  departure_at: string // ISO 8601 with offset
   load_lbs: number
   interval_mi: CheckpointInterval
   score_gusts?: boolean // default false: score sustained wind only
@@ -20,7 +31,7 @@ export interface Checkpoint {
   lng: number
   lat: number
   mile: number
-  eta: string
+  eta: string // ISO 8601, UTC
   wind_mph: number
   gust_mph: number
   rain_in_hr: number
@@ -30,18 +41,42 @@ export interface Checkpoint {
   wind_basis: 'sustained' | 'gusts'
 }
 
+export interface RouteSegment {
+  level: RiskLevel
+  coords: LngLat[]
+}
+
 export interface RouteOption {
   id: string
-  geometry: [number, number][]
+  name: string
+  rank: number
+  recommended: boolean
+  provider: 'ors' | 'mapbox'
+  truck_profile: boolean
+  roads: string[]
   distance_mi: number
   duration_s: number
+  arrival_at: string
+  geometry: LngLat[]
+  segments: RouteSegment[] // one per checkpoint, coloured by level
   checkpoints: Checkpoint[]
   miles_by_level: Record<RiskLevel, number>
   avg_risk: number
+  max_level: RiskLevel
+  blocked: boolean
 }
 
 export interface PlanResponse {
+  departure_at: string
+  load_lbs: number
+  interval_mi: CheckpointInterval
+  score_gusts: boolean
+  origin: Place
+  destination: Place
+  risk_levels: RiskLevel[]
   routes: RouteOption[]
   recommended_id: string
+  ranking: string[]
   reason: string
+  warnings: string[]
 }

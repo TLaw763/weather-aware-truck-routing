@@ -31,6 +31,24 @@ cd backend && uv run pytest
 cd frontend && npm run lint && npm run build
 ```
 
+## API
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/geocode?q=Denver` | Address suggestions (US) |
+| POST | `/api/trips/plan` | 3 truck routes with checkpoints, weather at ETA, risk and a recommendation |
+
+```json
+POST /api/trips/plan
+{
+  "origin": {"label": "Dallas, TX", "lng": -96.797, "lat": 32.7767},
+  "destination": {"label": "Denver, CO", "lng": -104.9903, "lat": 39.7392},
+  "departure_at": "2026-12-04T14:00:00-06:00",
+  "load_lbs": 45000,
+  "interval_mi": 25,
+  "score_gusts": false
+}
+```
+
 ## Checking API keys
 ```bash
 cd backend && uv run python scripts/check_apis.py
