@@ -1,0 +1,21 @@
+# Assessment brief (not for redistribution)
+brief/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.env
+*.sqlite3
+.pytest_cache/
+staticfiles/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
