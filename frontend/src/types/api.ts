@@ -13,6 +13,7 @@ export interface PlanRequest {
   departure_at: string // ISO 8601
   load_lbs: number
   interval_mi: CheckpointInterval
+  score_gusts?: boolean // default false: score sustained wind only
 }
 
 export interface Checkpoint {
@@ -21,10 +22,12 @@ export interface Checkpoint {
   mile: number
   eta: string
   wind_mph: number
+  gust_mph: number
   rain_in_hr: number
   snow_in_hr: number
   level: RiskLevel
-  driver: 'wind' | 'rain' | 'snow' | 'load'
+  driver: 'wind' | 'gusts' | 'rain' | 'snow' | 'load'
+  wind_basis: 'sustained' | 'gusts'
 }
 
 export interface RouteOption {

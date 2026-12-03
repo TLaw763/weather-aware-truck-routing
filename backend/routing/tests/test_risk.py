@@ -103,3 +103,52 @@ def test_wind_driver_when_weather_alone_reaches_level():
 def test_calm_weather_is_low():
     a = classify(wind_mph=5, rain_in_hr=0, snow_in_hr=0, load_lbs=80_000)
     assert (a.level, a.driver) == (L, "wind")
+
+
+# --- gusts -----------------------------------------------------------------------------------
+
+
+def test_gusts_ignored_by_default():
+    a = classify(wind_mph=20, rain_in_hr=0, snow_in_hr=0, load_lbs=0, gust_mph=50)
+    assert (a.level, a.driver, a.wind_basis, a.scored_wind_mph) == (L, "wind", "sustained", 20)
+
+
+def test_gusts_scored_when_enabled():
+    a = classify(wind_mph=20, rain_in_hr=0, snow_in_hr=0, load_lbs=0, gust_mph=47, score_gusts=True)
+    assert (a.level, a.driver, a.wind_basis, a.scored_wind_mph) == (S, "gusts", "gusts", 47)
+
+
+def test_gusts_trigger_load_rules():
+    # sustained 30 (Moderate), gusts 47 (Severe), heavy load -> No Travel, caused by the load
+    a = classify(
+        wind_mph=30, rain_in_hr=0, snow_in_hr=0, load_lbs=35_000, gust_mph=47, score_gusts=True
+    )
+    assert (a.level, a.driver, a.wind_basis) == (NT, "load", "gusts")
+
+
+def test_gusts_at_no_travel_threshold():
+    a = classify(wind_mph=35, rain_in_hr=0, snow_in_hr=0, load_lbs=0, gust_mph=55, score_gusts=True)
+    assert (a.level, a.driver) == (NT, "gusts")
+
+
+def test_gusts_lower_than_sustained_use_sustained():
+    a = classify(wind_mph=40, rain_in_hr=0, snow_in_hr=0, load_lbs=0, gust_mph=30, score_gusts=True)
+    assert (a.level, a.wind_basis, a.scored_wind_mph) == (H, "sustained", 40)
+
+
+def test_gusts_in_same_band_credit_wind():
+    # gusts are higher but land in the same band, so sustained wind already explains the level
+    a = classify(wind_mph=36, rain_in_hr=0, snow_in_hr=0, load_lbs=0, gust_mph=42, score_gusts=True)
+    assert (a.level, a.driver, a.wind_basis) == (H, "wind", "gusts")
+
+
+def test_missing_gust_data_falls_back_to_sustained():
+    a = classify(wind_mph=40, rain_in_hr=0, snow_in_hr=0, load_lbs=0, score_gusts=True)
+    assert (a.level, a.wind_basis) == (H, "sustained")
+
+
+def test_precipitation_still_wins_over_gusts():
+    a = classify(
+        wind_mph=10, rain_in_hr=0, snow_in_hr=3.5, load_lbs=0, gust_mph=40, score_gusts=True
+    )
+    assert (a.level, a.driver) == (NT, "snow")

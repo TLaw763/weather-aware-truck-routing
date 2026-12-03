@@ -17,6 +17,11 @@ Load rules raise the wind level, never lower it:
     wind 35-44 mph and load >40,000 lb -> Severe
 
 A checkpoint's level is the worst of the wind (after load rules), rain and snow levels.
+
+Gusts (optional, off by default): the brief only says "wind", which we read as sustained wind.
+With score_gusts=True the wind used for the wind thresholds AND the load rules is the higher of
+sustained wind and gusts. Gusts are what push a high-sided trailer over, so this is the stricter
+reading; expect many more High/Severe/No Travel checkpoints in windy regions.
 """
 
 from dataclasses import dataclass
@@ -32,7 +37,8 @@ class Risk(IntEnum):
     NO_TRAVEL = 4
 
 
-Factor = Literal["wind", "rain", "snow", "load"]
+Factor = Literal["wind", "gusts", "rain", "snow", "load"]
+WindBasis = Literal["sustained", "gusts"]
 
 # Wind: (exclusive upper bound, level). Anything at or above the last bound is No Travel.
 WIND_BANDS_MPH = ((25.0, Risk.LOW), (35.0, Risk.MODERATE), (45.0, Risk.HIGH), (55.0, Risk.SEVERE))
@@ -83,30 +89,56 @@ def load_adjusted_wind_level(mph: float, load_lbs: float) -> Risk:
 class Assessment:
     level: Risk
     driver: Factor  # what set the level, for the UI ("High: wind 38 mph")
-    wind: Risk
+    wind: Risk  # wind level after load rules, from the wind basis below
     rain: Risk
     snow: Risk
+    wind_basis: WindBasis  # which wind value was scored
+    scored_wind_mph: float
 
 
-def classify(wind_mph: float, rain_in_hr: float, snow_in_hr: float, load_lbs: float) -> Assessment:
+def classify(
+    wind_mph: float,
+    rain_in_hr: float,
+    snow_in_hr: float,
+    load_lbs: float,
+    *,
+    gust_mph: float | None = None,
+    score_gusts: bool = False,
+) -> Assessment:
     """Risk level at one point, with the factor that determined it.
 
     On a tie the driver is the first of wind, snow, rain (wind is also the only factor the
     load rules change). "load" means the load rules raised the level above what the weather
-    alone would give.
+    alone would give; "gusts" means gusts raised it above what sustained wind would give.
     """
-    plain_wind = wind_level(wind_mph)
-    wind = load_adjusted_wind_level(wind_mph, load_lbs)
+    scored_mph = wind_mph
+    if score_gusts and gust_mph is not None and gust_mph > wind_mph:
+        scored_mph = gust_mph
+    use_gusts = scored_mph != wind_mph
+
+    wind = load_adjusted_wind_level(scored_mph, load_lbs)
     rain = rain_level(rain_in_hr)
     snow = snow_level(snow_in_hr)
     level = max(wind, rain, snow)
 
     driver: Factor
     if wind == level:
-        weather_only = max(plain_wind, rain, snow)
-        driver = "load" if weather_only < level else "wind"
+        if max(wind_level(scored_mph), rain, snow) < level:
+            driver = "load"
+        elif use_gusts and max(wind_level(wind_mph), rain, snow) < level:
+            driver = "gusts"
+        else:
+            driver = "wind"
     elif snow == level:
         driver = "snow"
     else:
         driver = "rain"
-    return Assessment(level=level, driver=driver, wind=wind, rain=rain, snow=snow)
+    return Assessment(
+        level=level,
+        driver=driver,
+        wind=wind,
+        rain=rain,
+        snow=snow,
+        wind_basis="gusts" if use_gusts else "sustained",
+        scored_wind_mph=scored_mph,
+    )
