@@ -94,7 +94,9 @@ def mapbox_routes() -> None:
         record("Mapbox routes Dallas→Denver", False, err(res))
         return
     routes = res.json()["routes"]
-    summary = ", ".join(f"{r['distance'] / 1609.34:.0f} mi / {r['duration'] / 3600:.1f} h" for r in routes)
+    summary = ", ".join(
+        f"{r['distance'] / 1609.34:.0f} mi / {r['duration'] / 3600:.1f} h" for r in routes
+    )
     record("Mapbox routes Dallas→Denver", True, f"{len(routes)} route(s): {summary}")
 
 
