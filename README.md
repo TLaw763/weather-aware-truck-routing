@@ -30,3 +30,9 @@ npm run dev
 cd backend && uv run pytest
 cd frontend && npm run lint && npm run build
 ```
+
+## Checking API keys
+```bash
+cd backend && uv run python scripts/check_apis.py
+```
+Calls each provider once and reports OK/FAIL without printing the keys.
