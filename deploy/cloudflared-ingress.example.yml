@@ -1,0 +1,9 @@
+# Add this rule to the existing tunnel's config.yml, ABOVE the final catch-all rule,
+# then route DNS:  cloudflared tunnel route dns <tunnel-name> truck-routing.example.com
+# and restart cloudflared. (For a dashboard-managed tunnel, add the same public hostname
+# under Zero Trust > Networks > Tunnels > <tunnel> > Public Hostname instead.)
+ingress:
+  - hostname: truck-routing.example.com
+    service: http://127.0.0.1:4030
+  # ...existing rules...
+  - service: http_status:404

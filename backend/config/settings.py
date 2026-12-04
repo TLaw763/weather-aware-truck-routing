@@ -21,6 +21,11 @@ ALLOWED_HOSTS = [
     h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h
 ]
 
+# Behind a reverse proxy / tunnel that terminates HTTPS.
+NUM_PROXIES = int(os.environ.get("DJANGO_NUM_PROXIES", "0"))
+if NUM_PROXIES:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.staticfiles",
@@ -57,10 +62,31 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_PERMISSION_CLASSES": [],
     "UNAUTHENTICATED_USER": None,
+    # Per-client limits protect the shared API quotas (ORS 2,000/day, Open-Meteo 10,000/day)
+    # when the app is public. Client IP comes from X-Forwarded-For when NUM_PROXIES > 0.
+    "DEFAULT_THROTTLE_RATES": {
+        "plan": os.environ.get("THROTTLE_PLAN", "30/hour"),
+        "heatmap": os.environ.get("THROTTLE_HEATMAP", "30/hour"),
+        "geocode": os.environ.get("THROTTLE_GEOCODE", "300/hour"),
+    },
+    "NUM_PROXIES": NUM_PROXIES or None,
 }
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Production: Django also serves the built React app (frontend/dist) from the site root, so the
+# whole app is one process behind one URL. "/" returns index.html.
+FRONTEND_DIST = BASE_DIR.parent / "frontend" / "dist"
+WHITENOISE_ROOT = FRONTEND_DIST if FRONTEND_DIST.is_dir() else None
+WHITENOISE_INDEX_FILE = True
+WHITENOISE_MIMETYPES = {".mjs": "text/javascript"}  # MapLibre's worker
+
+
+def WHITENOISE_IMMUTABLE_FILE_TEST(path: str, url: str) -> bool:  # noqa: N802 (setting name)
+    # Vite puts a content hash in every file name under /assets/, so they can be cached forever.
+    return url.startswith("/assets/")
+
 
 USE_TZ = True
 TIME_ZONE = "UTC"

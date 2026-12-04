@@ -95,3 +95,20 @@ def test_geocode(monkeypatch):
     assert res.json()["results"][0] == {"label": "Denver, CO, USA", "lng": -104.98, "lat": 39.74}
     c.get("/api/geocode", {"q": "denver"})
     assert FakeClient.calls == 1  # cached, case-insensitive
+
+
+def test_plan_is_throttled_per_client(stub_plan, settings):
+    from rest_framework.settings import api_settings
+
+    rates = {**api_settings.DEFAULT_THROTTLE_RATES, "plan": "2/hour"}
+    settings.REST_FRAMEWORK = {**settings.REST_FRAMEWORK, "DEFAULT_THROTTLE_RATES": rates}
+    api_settings.reload()
+    try:
+        from routing.views import PlanThrottle
+
+        PlanThrottle.THROTTLE_RATES = rates
+        codes = [post(body(load_lbs=1000 + i)).status_code for i in range(3)]
+    finally:
+        settings.REST_FRAMEWORK = settings.REST_FRAMEWORK
+        PlanThrottle.THROTTLE_RATES = api_settings.DEFAULT_THROTTLE_RATES
+    assert codes == [200, 200, 429]

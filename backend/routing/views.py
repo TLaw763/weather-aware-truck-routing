@@ -5,8 +5,9 @@ import logging
 from django.conf import settings
 from django.core.cache import cache
 from rest_framework import status
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 
 from .serializers import HeatmapRequestSerializer, PlanRequestSerializer
 from .services.heatmap import heatmap as build_heatmap
@@ -19,6 +20,18 @@ log = logging.getLogger(__name__)
 PLAN_CACHE_TTL_S = 10 * 60
 HEATMAP_CACHE_TTL_S = 10 * 60
 GEOCODE_CACHE_TTL_S = 24 * 60 * 60
+
+
+class PlanThrottle(AnonRateThrottle):
+    scope = "plan"
+
+
+class HeatmapThrottle(AnonRateThrottle):
+    scope = "heatmap"
+
+
+class GeocodeThrottle(AnonRateThrottle):
+    scope = "geocode"
 
 
 def get_routing_client() -> RoutingClient:
@@ -39,6 +52,7 @@ def health(request):
 
 
 @api_view(["GET"])
+@throttle_classes([GeocodeThrottle])
 def geocode(request):
     q = request.query_params.get("q", "").strip()
     if len(q) < 3:
@@ -56,6 +70,7 @@ def geocode(request):
 
 
 @api_view(["POST"])
+@throttle_classes([PlanThrottle])
 def plan(request):
     serializer = PlanRequestSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
@@ -87,6 +102,7 @@ def plan(request):
 
 
 @api_view(["POST"])
+@throttle_classes([HeatmapThrottle])
 def heatmap(request):
     serializer = HeatmapRequestSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
