@@ -97,7 +97,7 @@ export default function TripForm({ onSubmit, loading }: Props) {
           <input
             id="departure"
             type="datetime-local"
-            className="w-full rounded-md border border-slate-300 px-2 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            className="w-full rounded-full border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
             value={departure}
             onChange={(e) => setDeparture(e.target.value)}
           />
@@ -113,7 +113,7 @@ export default function TripForm({ onSubmit, loading }: Props) {
             min={0}
             max={MAX_LOAD_LBS}
             step={1000}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            className="w-full rounded-full border border-slate-300 px-4 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
             value={load}
             onChange={(e) => setLoad(e.target.value)}
           />
@@ -123,14 +123,14 @@ export default function TripForm({ onSubmit, loading }: Props) {
       <div className="flex items-end justify-between gap-3">
         <fieldset>
           <legend className="mb-1 text-xs font-medium text-slate-600">Weather every</legend>
-          <div className="inline-flex rounded-md border border-slate-300 p-0.5">
+          <div className="inline-flex rounded-full border border-slate-300 p-0.5">
             {INTERVALS.map((mi) => (
               <button
                 key={mi}
                 type="button"
                 aria-pressed={interval === mi}
                 onClick={() => setCheckpointInterval(mi)}
-                className={`rounded px-3 py-1 text-sm ${interval === mi ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
+                className={`rounded-full px-3 py-1 text-sm ${interval === mi ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'}`}
               >
                 {mi} mi
               </button>
@@ -153,7 +153,7 @@ export default function TripForm({ onSubmit, loading }: Props) {
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-md bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60"
+        className="w-full rounded-full bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60"
       >
         {loading ? 'Checking routes and weather…' : 'Find safest route'}
       </button>

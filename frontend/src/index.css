@@ -2,3 +2,6 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
 
 html, body, #root { height: 100%; margin: 0; }
+
+.maplibregl-popup-content { border-radius: 1rem; }
+.maplibregl-ctrl-group { border-radius: 9999px; }

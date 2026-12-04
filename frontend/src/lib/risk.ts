@@ -3,14 +3,13 @@ import type { Checkpoint, RiskLevel } from '../types/api'
 
 export const RISK_LEVELS: RiskLevel[] = ['LOW', 'MODERATE', 'HIGH', 'SEVERE', 'NO_TRAVEL']
 
-// Ordinal warm ramp, light -> dark. Validated with the dataviz palette checker (--ordinal):
-// monotone lightness, visible step gaps, lightest step clears 2:1 on a light surface.
+// Green for Low, then the warm ramp shifted down one step (gold -> orange -> red-orange -> deep red).
 export const RISK_COLOR: Record<RiskLevel, string> = {
-  LOW: '#cfa52a',
-  MODERATE: '#dd7a2b',
-  HIGH: '#c9452a',
-  SEVERE: '#981b2c',
-  NO_TRAVEL: '#46102f',
+  LOW: '#3f9b5c',
+  MODERATE: '#cfa52a',
+  HIGH: '#dd7a2b',
+  SEVERE: '#c9452a',
+  NO_TRAVEL: '#981b2c',
 }
 
 export const RISK_LABEL: Record<RiskLevel, string> = {
@@ -21,11 +20,11 @@ export const RISK_LABEL: Record<RiskLevel, string> = {
   NO_TRAVEL: 'No Travel',
 }
 
-// Text on a filled risk chip: dark on the two light steps, white on the rest.
+// Text on a filled risk chip: dark on the light steps, white on the rest.
 export const RISK_TEXT: Record<RiskLevel, string> = {
-  LOW: '#1d2433',
+  LOW: '#ffffff',
   MODERATE: '#1d2433',
-  HIGH: '#ffffff',
+  HIGH: '#1d2433',
   SEVERE: '#ffffff',
   NO_TRAVEL: '#ffffff',
 }

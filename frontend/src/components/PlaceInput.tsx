@@ -72,7 +72,7 @@ export default function PlaceInput({ label, value, onChange, placeholder }: Prop
         aria-autocomplete="list"
         aria-activedescendant={showList && results[active] ? `${id}-opt-${active}` : undefined}
         autoComplete="off"
-        className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+        className="w-full rounded-full border border-slate-300 px-4 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
         placeholder={placeholder}
         value={text}
         onChange={(e) => {
@@ -89,7 +89,7 @@ export default function PlaceInput({ label, value, onChange, placeholder }: Prop
         <ul
           id={`${id}-list`}
           role="listbox"
-          className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-md border border-slate-200 bg-white py-1 text-sm shadow-lg"
+          className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-2xl border border-slate-200 bg-white py-1 text-sm shadow-lg"
         >
           {suggestions.isFetching && results.length === 0 && (
             <li className="px-3 py-2 text-slate-400">Searching…</li>

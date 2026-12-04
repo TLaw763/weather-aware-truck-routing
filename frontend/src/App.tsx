@@ -27,7 +27,7 @@ export default function App() {
 
         <div className="mt-5" aria-live="polite">
           {plan.isError && (
-            <div role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">
+            <div role="alert" className="rounded-2xl bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">
               {plan.error.message}
             </div>
           )}

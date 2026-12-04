@@ -5,7 +5,7 @@ interface Props {
   milesByLevel: Record<RiskLevel, number>
 }
 
-/** Stacked bar of route miles per risk level (2px gaps between segments, rounded ends). */
+/** Stacked bar of route miles per risk level (2px gaps between segments, fully rounded). */
 export default function RiskBar({ milesByLevel }: Props) {
   const total = RISK_LEVELS.reduce((sum, l) => sum + milesByLevel[l], 0) || 1
   const parts = RISK_LEVELS.filter((l) => milesByLevel[l] > 0)
@@ -17,7 +17,7 @@ export default function RiskBar({ milesByLevel }: Props) {
         <div
           key={l}
           title={`${RISK_LABEL[l]}: ${Math.round(milesByLevel[l])} mi`}
-          className="h-full rounded-sm first:rounded-l last:rounded-r"
+          className="h-full rounded-full"
           style={{
             width: `${(milesByLevel[l] / total) * 100}%`,
             minWidth: 4,
