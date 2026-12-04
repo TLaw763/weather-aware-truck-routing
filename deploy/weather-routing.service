@@ -11,7 +11,8 @@ WorkingDirectory=%h/weather-aware-truck-routing/backend
 EnvironmentFile=%h/.config/weather-routing/app.env
 # One worker keeps a single in-memory cache (plans, weather, rate limits); threads handle the
 # concurrent API calls. Bound to localhost: only the tunnel reaches it.
-ExecStart=%h/.local/bin/uv run --no-dev --frozen gunicorn config.wsgi --bind 127.0.0.1:${PORT} --workers 1 --threads 8 --timeout 120 --access-logfile -
+# The access log shows the client IP from X-Forwarded-For ("%%" is systemd's escape for "%").
+ExecStart=%h/.local/bin/uv run --no-dev --frozen gunicorn config.wsgi --bind 127.0.0.1:${PORT} --workers 1 --threads 8 --timeout 120 --access-logfile - --access-logformat "%%({x-forwarded-for}i)s \"%%(r)s\" %%(s)s %%(b)s %%(L)ss"
 Restart=on-failure
 RestartSec=5
 
