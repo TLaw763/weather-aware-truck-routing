@@ -8,7 +8,8 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from .serializers import PlanRequestSerializer
+from .serializers import HeatmapRequestSerializer, PlanRequestSerializer
+from .services.heatmap import heatmap as build_heatmap
 from .services.planner import PlanError, plan_trip
 from .services.routing_client import RoutingClient, RoutingError
 from .services.weather_client import WeatherClient, WeatherError
@@ -16,6 +17,7 @@ from .services.weather_client import WeatherClient, WeatherError
 log = logging.getLogger(__name__)
 
 PLAN_CACHE_TTL_S = 10 * 60
+HEATMAP_CACHE_TTL_S = 10 * 60
 GEOCODE_CACHE_TTL_S = 24 * 60 * 60
 
 
@@ -81,4 +83,28 @@ def plan(request):
         return _error(str(exc), status.HTTP_502_BAD_GATEWAY)
 
     cache.set(key, result, PLAN_CACHE_TTL_S)
+    return Response(result)
+
+
+@api_view(["POST"])
+def heatmap(request):
+    serializer = HeatmapRequestSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    d = serializer.validated_data
+
+    fingerprint = json.dumps(
+        {**serializer.data, "start_at": d["start_at"].strftime("%Y-%m-%dT%H%z")}, sort_keys=True
+    )
+    key = "heat:" + hashlib.sha256(fingerprint.encode()).hexdigest()
+    if (cached := cache.get(key)) is not None:
+        return Response(cached)
+
+    try:
+        result = build_heatmap(
+            d["routes"], d["start_at"], d["load_lbs"], d["score_gusts"], get_weather_client()
+        )
+    except WeatherError as exc:
+        return _error(str(exc), status.HTTP_502_BAD_GATEWAY)
+
+    cache.set(key, result, HEATMAP_CACHE_TTL_S)
     return Response(result)

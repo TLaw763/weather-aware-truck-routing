@@ -80,3 +80,23 @@ export interface PlanResponse {
   reason: string
   warnings: string[]
 }
+
+export interface HeatmapRequest {
+  routes: LngLat[][]
+  start_at: string // ISO 8601; the grid starts at this hour (floored)
+  load_lbs: number
+  score_gusts?: boolean
+}
+
+/** Risk around the routes for each hour from start_at to start_at + hours. */
+export interface HeatmapResponse {
+  start_at: string // ISO 8601, UTC, on the hour
+  hours: number // 48: arrays below have hours + 1 entries per point
+  spacing_mi: number
+  points: LngLat[]
+  levels: number[][] // [point][hour]: 0 Low .. 4 No Travel, -1 outside the forecast
+  wind_mph: number[][]
+  gust_mph: number[][]
+  rain_in_hr: number[][]
+  snow_in_hr: number[][]
+}

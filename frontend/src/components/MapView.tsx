@@ -1,5 +1,5 @@
 import type { Feature, FeatureCollection, LineString, Point } from 'geojson'
-import { setWorkerUrl } from 'maplibre-gl'
+import { type ExpressionSpecification, setWorkerUrl } from 'maplibre-gl'
 // Vite serves/bundles the worker file and gives us its URL. Without this, MapLibre looks for
 // the worker next to its own module, which isn't there in Vite's pre-bundled dev copy.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
@@ -14,8 +14,16 @@ import Map, {
   Source,
 } from 'react-map-gl/maplibre'
 import { formatEta } from '../lib/format'
-import { ALT_ROUTE_COLOR, RISK_COLOR, RISK_LABEL, describeDriver, riskColorExpression } from '../lib/risk'
-import type { Checkpoint, PlanResponse } from '../types/api'
+import {
+  ALT_ROUTE_COLOR,
+  RISK_COLOR,
+  RISK_LABEL,
+  RISK_LEVELS,
+  describeDriver,
+  riskColorExpression,
+} from '../lib/risk'
+import { HOUR_MS, pointAlong, truckPosition } from '../lib/timeline'
+import type { Checkpoint, HeatmapResponse, PlanResponse } from '../types/api'
 import Legend from './Legend'
 
 // Free vector tiles, no key needed.
@@ -31,13 +39,30 @@ interface Props {
   hoveredId: string | null
   onSelect: (id: string) => void
   onHoverRoute: (id: string | null) => void
+  heatmap: HeatmapResponse | undefined // area forecast; undefined hides the layer
+  hour: number // slider position, hours after heatmap.start_at
+  showTruck: boolean
 }
 
 type HoverInfo = { checkpoint: Checkpoint; routeName: string }
 
-export default function MapView({ plan, selectedId, hoveredId, onSelect, onHoverRoute }: Props) {
+const HEAT_OPACITY = 0.42
+// MapLibre's 512 px tiles: metres per pixel at zoom 0 on the equator.
+const M_PER_PX_Z0 = 78271.517
+
+export default function MapView({
+  plan,
+  selectedId,
+  hoveredId,
+  onSelect,
+  onHoverRoute,
+  heatmap,
+  hour,
+  showTruck,
+}: Props) {
   const mapRef = useRef<MapRef>(null)
   const [hoverCp, setHoverCp] = useState<HoverInfo | null>(null)
+  const [hoverHeat, setHoverHeat] = useState<number | null>(null) // heatmap point index
   const [cursor, setCursor] = useState<string>('')
 
   const selected = plan?.routes.find((r) => r.id === selectedId)
@@ -81,6 +106,43 @@ export default function MapView({ plan, selectedId, hoveredId, onSelect, onHover
     [selected],
   )
 
+  // One feature per grid point with its level for every hour as h0..h48. The slider only
+  // swaps which property the paint reads, so scrubbing never re-uploads data.
+  const heatGeo = useMemo<FeatureCollection<Point>>(
+    () => ({
+      type: 'FeatureCollection',
+      features: (heatmap?.points ?? []).map((pt, i) => ({
+        type: 'Feature',
+        properties: Object.fromEntries([['i', i], ...heatmap!.levels[i].map((l, h) => [`h${h}`, l])]),
+        geometry: { type: 'Point', coordinates: pt },
+      })),
+    }),
+    [heatmap],
+  )
+
+  // Circle radius that makes neighbouring grid cells just overlap, at every zoom.
+  const heatRadius = useMemo(() => {
+    if (!heatmap?.points.length) return 0
+    const lats = heatmap.points.map((p) => p[1])
+    const midLat = (Math.min(...lats) + Math.max(...lats)) / 2
+    return (heatmap.spacing_mi * 1609.34 * 0.9) / (M_PER_PX_Z0 * Math.cos((midLat * Math.PI) / 180))
+  }, [heatmap])
+
+  const hourKey = `h${hour}`
+  const heatColor = useMemo(
+    () =>
+      [
+        'match',
+        ['get', hourKey],
+        ...RISK_LEVELS.flatMap((l, i) => [i, RISK_COLOR[l]]),
+        'rgba(0,0,0,0)',
+      ] as unknown as ExpressionSpecification,
+    [hourKey],
+  )
+
+  const sliderTime = plan && heatmap ? Date.parse(heatmap.start_at) + hour * HOUR_MS : null
+  const truck = selected && sliderTime !== null && showTruck ? truckPosition(selected, sliderTime) : null
+
   // One label per route at the point halfway along it (by distance).
   const labelsGeo = useMemo<FeatureCollection<Point>>(
     () => ({
@@ -88,7 +150,7 @@ export default function MapView({ plan, selectedId, hoveredId, onSelect, onHover
       features: (plan?.routes ?? []).map((r) => ({
         type: 'Feature',
         properties: { id: r.id, name: r.name },
-        geometry: { type: 'Point', coordinates: halfwayPoint(r.geometry) },
+        geometry: { type: 'Point', coordinates: pointAlong(r.geometry, 0.5) },
       })),
     }),
     [plan],
@@ -118,11 +180,13 @@ export default function MapView({ plan, selectedId, hoveredId, onSelect, onHover
     (e: MapLayerMouseEvent) => {
       const cpFeature = e.features?.find((f) => f.layer.id === 'checkpoints')
       const routeFeature = e.features?.find((f) => f.layer.id === 'routes-hit')
+      const heatFeature = e.features?.find((f) => f.layer.id === 'heat')
       if (cpFeature && selected) {
         setHoverCp({ checkpoint: selected.checkpoints[cpFeature.properties.i], routeName: selected.name })
       } else {
         setHoverCp(null)
       }
+      setHoverHeat(!cpFeature && !routeFeature && heatFeature ? (heatFeature.properties.i as number) : null)
       onHoverRoute(routeFeature ? (routeFeature.properties.id as string) : null)
       setCursor(cpFeature || routeFeature ? 'pointer' : '')
     },
@@ -143,10 +207,11 @@ export default function MapView({ plan, selectedId, hoveredId, onSelect, onHover
       initialViewState={INITIAL_VIEW}
       mapStyle={MAP_STYLE}
       style={{ position: 'absolute', inset: 0 }}
-      interactiveLayerIds={plan ? ['checkpoints', 'routes-hit'] : []}
+      interactiveLayerIds={plan ? ['checkpoints', 'routes-hit', ...(heatmap ? ['heat'] : [])] : []}
       onMouseMove={onMouseMove}
       onMouseLeave={() => {
         setHoverCp(null)
+        setHoverHeat(null)
         onHoverRoute(null)
         setCursor('')
       }}
@@ -159,6 +224,20 @@ export default function MapView({ plan, selectedId, hoveredId, onSelect, onHover
       }}
     >
       <NavigationControl position="top-right" />
+
+      {/* Area forecast at the slider hour, under the routes. */}
+      <Source id="heat" type="geojson" data={heatGeo}>
+        <Layer
+          id="heat"
+          type="circle"
+          paint={{
+            'circle-color': heatColor,
+            'circle-opacity': ['case', ['<', ['get', hourKey], 0], 0, HEAT_OPACITY],
+            'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 0, heatRadius, 22, heatRadius * 2 ** 22],
+            'circle-blur': 0.55,
+          }}
+        />
+      </Source>
 
       <Source id="routes" type="geojson" data={routesGeo}>
         <Layer
@@ -232,6 +311,25 @@ export default function MapView({ plan, selectedId, hoveredId, onSelect, onHover
         </>
       )}
 
+      {truck && (
+        <Marker longitude={truck[0]} latitude={truck[1]}>
+          <TruckPin />
+        </Marker>
+      )}
+
+      {hoverHeat !== null && heatmap && sliderTime !== null && !hoverCp && (
+        <Popup
+          longitude={heatmap.points[hoverHeat][0]}
+          latitude={heatmap.points[hoverHeat][1]}
+          closeButton={false}
+          closeOnClick={false}
+          offset={8}
+          maxWidth="240px"
+        >
+          <HeatPopup heatmap={heatmap} i={hoverHeat} hour={hour} time={sliderTime} />
+        </Popup>
+      )}
+
       {hoverCp && plan && (
         <Popup
           longitude={hoverCp.checkpoint.lng}
@@ -252,23 +350,6 @@ export default function MapView({ plan, selectedId, hoveredId, onSelect, onHover
       )}
     </Map>
   )
-}
-
-/** The point halfway along a line, measured in (latitude-corrected) degrees. */
-function halfwayPoint(coords: [number, number][]): [number, number] {
-  const k = Math.cos((coords[0][1] * Math.PI) / 180)
-  const seg = coords.slice(1).map(([x, y], i) => Math.hypot((x - coords[i][0]) * k, y - coords[i][1]))
-  let remaining = seg.reduce((a, b) => a + b, 0) / 2
-  for (let i = 0; i < seg.length; i++) {
-    if (remaining <= seg[i] && seg[i] > 0) {
-      const f = remaining / seg[i]
-      const [x0, y0] = coords[i]
-      const [x1, y1] = coords[i + 1]
-      return [x0 + f * (x1 - x0), y0 + f * (y1 - y0)]
-    }
-    remaining -= seg[i]
-  }
-  return coords[coords.length - 1]
 }
 
 function EndpointPin({ label }: { label: string }) {
@@ -311,6 +392,38 @@ function CheckpointPopup({ info, loadLbs, scoreGusts }: { info: HoverInfo; loadL
           </tr>
         </tbody>
       </table>
+    </div>
+  )
+}
+
+function TruckPin() {
+  return (
+    <div
+      className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-900 text-white shadow-lg ring-2 ring-white"
+      title="Truck position at the slider time"
+    >
+      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
+        <path d="M3 6a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v2h3.4a1 1 0 0 1 .8.4l2.6 3.5a1 1 0 0 1 .2.6V16a1 1 0 0 1-1 1h-1.1a2.5 2.5 0 0 1-4.8 0H9.9a2.5 2.5 0 0 1-4.8 0H4a1 1 0 0 1-1-1V6Zm12 4v3h4.6l-2.2-3H15Z" />
+      </svg>
+    </div>
+  )
+}
+
+function HeatPopup({ heatmap, i, hour, time }: { heatmap: HeatmapResponse; i: number; hour: number; time: number }) {
+  const level = RISK_LEVELS[heatmap.levels[i][hour]]
+  if (!level) return <div className="text-xs text-slate-500">No forecast for this hour.</div>
+  return (
+    <div className="text-xs text-slate-700">
+      <div className="mb-0.5 flex items-center gap-1.5">
+        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: RISK_COLOR[level] }} />
+        <span className="font-semibold text-slate-900">{RISK_LABEL[level]}</span>
+        <span className="text-slate-500">· area, {formatEta(new Date(time).toISOString())}</span>
+      </div>
+      <div className="tabular-nums text-slate-500">
+        Wind {heatmap.wind_mph[i][hour]} mph · gusts {heatmap.gust_mph[i][hour]} mph
+        <br />
+        Rain {heatmap.rain_in_hr[i][hour].toFixed(2)} in/hr · snow {heatmap.snow_in_hr[i][hour].toFixed(2)} in/hr
+      </div>
     </div>
   )
 }

@@ -116,6 +116,8 @@ class WeatherClient:
             res = requests.get(OPEN_METEO_URL, params=params, timeout=TIMEOUT_S)
         except requests.RequestException as exc:
             raise WeatherError("Weather service is unreachable.") from exc
+        if res.status_code == 429:
+            raise WeatherError("The weather service is busy (rate limit). Try again in a minute.")
         if not res.ok:
             try:
                 reason = res.json().get("reason", "")

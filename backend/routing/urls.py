@@ -6,5 +6,5 @@ urlpatterns = [
     path("health", views.health, name="health"),
     path("geocode", views.geocode, name="geocode"),
     path("trips/plan", views.plan, name="plan"),
-    # milestone 5: path("trips/heatmap", ...)
+    path("trips/heatmap", views.heatmap, name="heatmap"),
 ]

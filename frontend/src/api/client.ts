@@ -1,4 +1,11 @@
-import type { GeocodeResponse, Health, PlanRequest, PlanResponse } from '../types/api'
+import type {
+  GeocodeResponse,
+  Health,
+  HeatmapRequest,
+  HeatmapResponse,
+  PlanRequest,
+  PlanResponse,
+} from '../types/api'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api${path}`, {
@@ -16,6 +23,9 @@ export const getHealth = () => request<Health>('/health')
 
 export const planTrip = (body: PlanRequest) =>
   request<PlanResponse>('/trips/plan', { method: 'POST', body: JSON.stringify(body) })
+
+export const fetchHeatmap = (body: HeatmapRequest, signal?: AbortSignal) =>
+  request<HeatmapResponse>('/trips/heatmap', { method: 'POST', body: JSON.stringify(body), signal })
 
 export const geocode = (q: string, signal?: AbortSignal) =>
   request<GeocodeResponse>(`/geocode?q=${encodeURIComponent(q)}`, { signal })

@@ -89,3 +89,12 @@ def test_hourly_error(monkeypatch, fake_response):
     t = datetime(2026, 12, 3, 12, tzinfo=UTC)
     with pytest.raises(WeatherError, match="out of range"):
         WeatherClient().hourly([(0, 0)], t, t)
+
+
+def test_hourly_rate_limited(monkeypatch, fake_response):
+    monkeypatch.setattr(
+        wc.requests, "get", lambda *a, **k: fake_response({"reason": "Minutely limit"}, 429)
+    )
+    t = datetime(2026, 12, 3, 12, tzinfo=UTC)
+    with pytest.raises(WeatherError, match="busy"):
+        WeatherClient().hourly([(0, 0)], t, t)

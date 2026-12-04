@@ -1,16 +1,44 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { planTrip } from './api/client'
+import { fetchHeatmap, planTrip } from './api/client'
 import MapView from './components/MapView'
 import RouteCards from './components/RouteCards'
+import TimeSlider from './components/TimeSlider'
 import TripForm from './components/TripForm'
+import { thin } from './lib/timeline'
 
 export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
+  const [hour, setHour] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [showHeat, setShowHeat] = useState(true)
   const plan = useMutation({
     mutationFn: planTrip,
-    onSuccess: (data) => setSelectedId(data.recommended_id),
+    onSuccess: (data) => {
+      setSelectedId(data.recommended_id)
+      setHour(0)
+      setPlaying(false)
+    },
+  })
+
+  // The area forecast loads after the routes, so it never delays them.
+  const planData = plan.isPending ? undefined : plan.data
+  const heat = useQuery({
+    queryKey: ['heatmap', planData?.departure_at, planData?.routes.map((r) => r.id + r.distance_mi).join()],
+    enabled: !!planData,
+    staleTime: 10 * 60_000,
+    retry: false, // a retry would only spend more of the weather quota; the slider offers one
+    queryFn: ({ signal }) =>
+      fetchHeatmap(
+        {
+          routes: planData!.routes.map((r) => thin(r.geometry)),
+          start_at: planData!.departure_at,
+          load_lbs: planData!.load_lbs,
+          score_gusts: planData!.score_gusts,
+        },
+        signal,
+      ),
   })
 
   return (
@@ -50,7 +78,27 @@ export default function App() {
           hoveredId={hoveredId}
           onSelect={setSelectedId}
           onHoverRoute={setHoveredId}
+          heatmap={showHeat ? heat.data : undefined}
+          hour={hour}
+          showTruck={!!heat.data}
         />
+        {planData && (
+          <div className="pointer-events-none absolute inset-x-3 bottom-9 flex justify-center md:bottom-6 md:left-48">
+            <TimeSlider
+              startAt={heat.data?.start_at}
+              hours={heat.data?.hours ?? 48}
+              hour={hour}
+              onHour={setHour}
+              playing={playing}
+              onPlaying={setPlaying}
+              showLayer={showHeat}
+              onShowLayer={setShowHeat}
+              status={heat.isError ? 'error' : heat.data ? 'ready' : 'loading'}
+              error={heat.error?.message}
+              onRetry={() => heat.refetch()}
+            />
+          </div>
+        )}
         {plan.isPending && (
           <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center">
             <div className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm text-slate-700 shadow ring-1 ring-black/5">

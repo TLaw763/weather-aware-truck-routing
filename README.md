@@ -28,7 +28,7 @@ npm run dev
 ## Tests
 ```bash
 cd backend && uv run pytest
-cd frontend && npm run lint && npm run build
+cd frontend && npm run lint && npm test && npm run build
 ```
 
 ## API
@@ -36,6 +36,7 @@ cd frontend && npm run lint && npm run build
 |---|---|---|
 | GET | `/api/geocode?q=Denver` | Address suggestions (US) |
 | POST | `/api/trips/plan` | 3 truck routes with checkpoints, weather at ETA, risk and a recommendation |
+| POST | `/api/trips/heatmap` | Risk on a grid around the routes for each hour, +0 to +48 h (for the map's time slider) |
 
 ```json
 POST /api/trips/plan
