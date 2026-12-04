@@ -4,7 +4,7 @@ A React + Django web app that helps a truck driver pick the safest of three rout
 weather the truck will meet at each point **at the time it gets there**, its load weight, and
 travel time.
 
-**Live app:** _link added at submission_ · **Walkthrough:** _Loom link added at submission_
+**Live app:** https://watr.enigmic.co.za · **Walkthrough:** _Loom link added at submission_
 
 ![Trip plan: three routes coloured by risk, with the 48-hour area forecast and the truck position](docs/screenshot.png)
 
