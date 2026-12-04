@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 git pull --ff-only
 
 (cd frontend && npm ci --no-audit --no-fund && npm run build)   # Django serves frontend/dist
-(cd backend && uv python install 3.12 && uv sync --no-dev --frozen)
+(cd backend && uv python install 3.12 && uv sync --no-dev --frozen && mkdir -p staticfiles)
 
 if [ ! -f "$HOME/.config/weather-routing/app.env" ]; then
   mkdir -p "$HOME/.config/weather-routing"
