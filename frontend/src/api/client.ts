@@ -8,10 +8,16 @@ import type {
 } from '../types/api'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...init,
-  })
+  let res: Response
+  try {
+    res = await fetch(`/api${path}`, {
+      headers: { 'Content-Type': 'application/json' },
+      ...init,
+    })
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err
+    throw new Error("Can't reach the server. Check your connection and try again.")
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     throw new Error(errorMessage(body, res.status))
@@ -42,5 +48,7 @@ function errorMessage(body: unknown, status: number): string {
       return field === 'non_field_errors' ? msg : `${field}: ${msg}`
     }
   }
+  if (status === 502 || status === 503 || status === 504)
+    return 'The server is unavailable or starting up. Try again in a moment.'
   return `Request failed (${status})`
 }

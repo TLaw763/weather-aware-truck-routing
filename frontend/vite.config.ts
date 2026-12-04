@@ -12,6 +12,12 @@ export default defineConfig({
   // MapLibre ships ready-made ES modules. Pre-bundling it in dev duplicates the library and
   // separates it from its worker file, which breaks the map.
   optimizeDeps: { exclude: ['maplibre-gl'] },
-  build: { outDir: 'dist', sourcemap: true },
+  build: {
+    outDir: 'dist',
+    sourcemap: true,
+    // The lazy MapView chunk is MapLibre itself (~1.1 MB, ~310 kB gzipped) and can't shrink
+    // further; the first-load chunk is ~280 kB. Warn only above that.
+    chunkSizeWarningLimit: 1200,
+  },
   test: { environment: 'node' },
 })

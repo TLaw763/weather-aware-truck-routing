@@ -1,11 +1,14 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { fetchHeatmap, planTrip } from './api/client'
-import MapView from './components/MapView'
+import { EmptyMapIntro, MapPlaceholder, RouteCardsSkeleton } from './components/States'
 import RouteCards from './components/RouteCards'
 import TimeSlider from './components/TimeSlider'
 import TripForm from './components/TripForm'
 import { thin } from './lib/timeline'
+
+// MapLibre is most of the bundle: load it in its own chunk so the form shows first.
+const MapView = lazy(() => import('./components/MapView'))
 
 export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -21,6 +24,14 @@ export default function App() {
       setPlaying(false)
     },
   })
+
+  // On phones the results sit under the form: bring them into view when a plan arrives.
+  const resultsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (plan.isSuccess && window.matchMedia('(max-width: 767px)').matches) {
+      resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [plan.isSuccess, plan.data])
 
   // The area forecast loads after the routes, so it never delays them.
   const planData = plan.isPending ? undefined : plan.data
@@ -43,7 +54,7 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col md:flex-row">
-      <aside className="order-2 w-full shrink-0 overflow-y-auto border-r border-slate-200 bg-white p-4 md:order-1 md:w-[400px]">
+      <aside className="order-2 w-full min-h-0 flex-1 overflow-y-auto border-r border-slate-200 bg-white p-4 md:order-1 md:w-[340px] md:flex-none lg:w-[400px]">
         <header className="mb-4">
           <h1 className="text-lg font-semibold text-slate-900">Weather-Aware Truck Routing</h1>
           <p className="mt-0.5 text-sm text-slate-500">
@@ -53,10 +64,21 @@ export default function App() {
 
         <TripForm onSubmit={(req) => plan.mutate(req)} loading={plan.isPending} />
 
-        <div className="mt-5" aria-live="polite">
+        <div ref={resultsRef} className="mt-5 scroll-mt-4" aria-live="polite" aria-busy={plan.isPending}>
+          {plan.isPending && <RouteCardsSkeleton />}
           {plan.isError && (
-            <div role="alert" className="rounded-2xl bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200">
-              {plan.error.message}
+            <div
+              role="alert"
+              className="flex items-start justify-between gap-3 rounded-2xl bg-red-50 p-3 text-sm text-red-800 ring-1 ring-red-200"
+            >
+              <span>{plan.error.message}</span>
+              <button
+                type="button"
+                onClick={() => plan.variables && plan.mutate(plan.variables)}
+                className="shrink-0 rounded-full bg-white px-3 py-0.5 text-xs font-medium text-red-800 ring-1 ring-red-200 hover:ring-red-400"
+              >
+                Retry
+              </button>
             </div>
           )}
           {plan.data && !plan.isPending && (
@@ -72,18 +94,21 @@ export default function App() {
       </aside>
 
       <main className="relative order-1 h-[45vh] shrink-0 md:order-2 md:h-auto md:flex-1">
-        <MapView
-          plan={plan.data}
-          selectedId={selectedId}
-          hoveredId={hoveredId}
-          onSelect={setSelectedId}
-          onHoverRoute={setHoveredId}
-          heatmap={showHeat ? heat.data : undefined}
-          hour={hour}
-          showTruck={!!heat.data}
-        />
+        <Suspense fallback={<MapPlaceholder />}>
+          <MapView
+            plan={plan.data}
+            selectedId={selectedId}
+            hoveredId={hoveredId}
+            onSelect={setSelectedId}
+            onHoverRoute={setHoveredId}
+            heatmap={showHeat ? heat.data : undefined}
+            hour={hour}
+            showTruck={!!heat.data}
+          />
+        </Suspense>
+        {!plan.data && !plan.isPending && <EmptyMapIntro />}
         {planData && (
-          <div className="pointer-events-none absolute inset-x-3 bottom-9 flex justify-center md:bottom-6 md:left-48">
+          <div className="pointer-events-none absolute inset-x-3 bottom-9 flex justify-center md:bottom-6 lg:left-48">
             <TimeSlider
               startAt={heat.data?.start_at}
               hours={heat.data?.hours ?? 48}

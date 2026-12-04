@@ -1,4 +1,5 @@
 import type { Feature, FeatureCollection, LineString, Point } from 'geojson'
+import 'maplibre-gl/dist/maplibre-gl.css'
 import { type ExpressionSpecification, setWorkerUrl } from 'maplibre-gl'
 // Vite serves/bundles the worker file and gives us its URL. Without this, MapLibre looks for
 // the worker next to its own module, which isn't there in Vite's pre-bundled dev copy.
@@ -22,7 +23,7 @@ import {
   describeDriver,
   riskColorExpression,
 } from '../lib/risk'
-import { HOUR_MS, pointAlong, truckPosition } from '../lib/timeline'
+import { HOUR_MS, mileAt, pointAlong, truckPosition } from '../lib/timeline'
 import type { Checkpoint, HeatmapResponse, PlanResponse } from '../types/api'
 import Legend from './Legend'
 
@@ -141,7 +142,12 @@ export default function MapView({
   )
 
   const sliderTime = plan && heatmap ? Date.parse(heatmap.start_at) + hour * HOUR_MS : null
-  const truck = selected && sliderTime !== null && showTruck ? truckPosition(selected, sliderTime) : null
+  // Hidden while parked at either end: the Start/End pins already mark those spots.
+  const truckMile = selected && sliderTime !== null && showTruck ? mileAt(selected, sliderTime) : null
+  const truck =
+    selected && truckMile !== null && truckMile > 0.5 && truckMile < selected.distance_mi - 0.5
+      ? truckPosition(selected, sliderTime!)
+      : null
 
   // One label per route at the point halfway along it (by distance).
   const labelsGeo = useMemo<FeatureCollection<Point>>(
@@ -344,7 +350,7 @@ export default function MapView({
       )}
 
       {plan && (
-        <div className="absolute bottom-6 left-3 hidden md:block">
+        <div className="absolute bottom-6 left-3 hidden lg:block">
           <Legend />
         </div>
       )}

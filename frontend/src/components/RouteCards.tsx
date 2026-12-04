@@ -16,7 +16,7 @@ export default function RouteCards({ plan, selectedId, hoveredId, onSelect, onHo
   const routes = [...plan.routes].sort((a, b) => a.rank - b.rank)
   return (
     <section aria-label="Route options" className="space-y-3">
-      <div className="md:hidden">
+      <div className="lg:hidden">
         <InlineLegend />
       </div>
       <div className="rounded-2xl bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-slate-200">
